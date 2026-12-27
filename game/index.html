@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duels for autonomous bots</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffb02e'/%3E%3Ctext x='16' y='23' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%231a1206'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0d1220; --panel:#161e33; --panel2:#1c2742; --line:#2b3a5f;
+    --ink:#eef2ff; --dim:#9fb0d8; --accent:#ffb02e; --accent2:#39d0c4;
+    --good:#4ade80; --bad:#f87171; --seat1:#ffb02e; --seat2:#39d0c4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 550px at 70% -10%,#22335f 0,var(--bg) 55%);
+    color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:14px 26px;border-bottom:1px solid var(--line);
+    background:rgba(13,18,32,.75)}
+  .logo{font-size:30px;font-weight:800;letter-spacing:.5px}
+  .logo span{color:var(--accent)}
+  .tagline{color:var(--dim);font-size:14px}
+  nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  nav button{background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:999px;
+    padding:8px 16px;font-size:15px;cursor:pointer}
+  nav button.active{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700}
+  main{max-width:1240px;margin:0 auto;padding:20px 26px 40px}
+  .seedbar{display:flex;align-items:center;gap:22px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:12px 20px;margin-bottom:16px;flex-wrap:wrap}
+  .seedbar .big{font-size:44px;font-weight:800;line-height:1.1}
+  .seedbar .big small{display:block;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:1.5px}
+  .seedbar .hash{font-family:ui-monospace,Consolas,monospace;color:var(--accent2)}
+  .controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+  label{font-size:13px;color:var(--dim);display:flex;flex-direction:column;gap:5px;font-weight:600}
+  select,input[type=text]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:9px 12px;font-size:16px;min-width:170px}
+  .btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;
+    padding:9px 18px;font-size:16px;cursor:pointer;font-weight:600}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#1a1206;border-color:var(--accent)}
+  .duelgrid{display:grid;grid-template-columns:1fr 340px 1fr;gap:16px;align-items:stretch}
+  .botcard{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px}
+  .botcard.seat1{border-color:var(--seat1)} .botcard.seat2{border-color:var(--seat2)}
+  .botcard.winner{box-shadow:0 0 0 3px rgba(74,222,128,.35)}
+  .botname{font-size:27px;font-weight:800}
+  .seatlabel{font-size:12px;letter-spacing:1.5px;color:var(--dim);font-weight:700}
+  .botstyle{color:var(--dim);font-size:14px;min-height:40px}
+  .score{font-size:54px;font-weight:800;line-height:1.05}
+  .score small{font-size:15px;color:var(--dim);font-weight:600}
+  .capbar{height:16px;background:#0a0f1d;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0 4px}
+  .capfill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .35s}
+  .bidbox{margin-top:14px;background:#0a0f1d;border:1px dashed var(--line);border-radius:12px;padding:12px;text-align:center}
+  .bidbox .bid{font-size:40px;font-weight:800}
+  .bidbox .why{color:var(--dim);font-size:14px}
+  .ordercard{background:linear-gradient(180deg,#24335c,#182444);border:1px solid var(--line);
+    border-radius:16px;padding:18px;text-align:center}
+  .ordercard .ordno{font-size:14px;letter-spacing:2px;color:var(--dim);font-weight:700}
+  .ordercard .size{font-size:64px;font-weight:800;line-height:1.1}
+  .ordercard .meta{font-size:18px;color:var(--ink)}
+  .ordercard .meta b{color:var(--accent)}
+  .verdict{margin-top:14px;font-size:19px;font-weight:700;min-height:54px}
+  .verdict .sub{display:block;font-size:14px;color:var(--dim);font-weight:500}
+  .transport{display:flex;gap:10px;align-items:center;margin:16px 0;flex-wrap:wrap}
+  .transport input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+  .progress{font-weight:700;color:var(--dim)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:15px}
+  th{color:var(--dim);font-size:12px;letter-spacing:1.2px;text-transform:uppercase;background:var(--panel2)}
+  tr.current td{background:rgba(255,176,46,.14);font-weight:700}
+  tr.done td{color:var(--dim)}
+  .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:700}
+  .pill.s1{background:rgba(255,176,46,.2);color:var(--seat1)}
+  .pill.s2{background:rgba(57,208,196,.18);color:var(--seat2)}
+  .pill.none{background:rgba(248,113,113,.16);color:var(--bad)}
+  .screen{display:none}.screen.active{display:block}
+  .note{color:var(--dim);font-size:14px}
+  textarea{width:100%;min-height:150px;background:#0a0f1d;color:var(--ink);border:1px solid var(--line);
+    border-radius:12px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+  code{font-family:ui-monospace,Consolas,monospace;background:#0a0f1d;padding:1px 6px;border-radius:6px;color:var(--accent2)}
+  pre{background:#0a0f1d;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;
+    font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#cfe3ff}
+  h2{margin:6px 0 12px;font-size:24px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .delta-pos{color:var(--good);font-weight:800}.delta-neg{color:var(--bad);font-weight:800}
+  @media(max-width:900px){.duelgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">Bot<span>Arena</span></div>
+    <div class="tagline">Sealed-bid delivery duels · 30 orders · played twice, seats swapped · seat 1 wins ties</div>
+  </div>
+  <nav id="tabs">
+    <button data-screen="arena" class="active">Arena</button>
+    <button data-screen="replay">Replay</button>
+    <button data-screen="leaderboard">Leaderboard</button>
+    <button data-screen="compare">Version comparison</button>
+    <button data-screen="developer">Developer</button>
+  </nav>
+</header>
+<main id="app"></main>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
